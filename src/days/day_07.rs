@@ -1,4 +1,8 @@
+use std::collections::HashSet;
+
+use anyhow::Result;
 use crate::days::Day as D;
+use crate::tools::map::Grid;
 
 pub(crate) struct Day {
     input: Vec<String>
@@ -11,128 +15,123 @@ impl D for Day {
         }
     }
 
-    fn part_one(&self) -> i64 {
-        
-        let mut res = 0;
-
-        for line in &self.input {
-            let line = line.split(": ").collect::<Vec<_>>();
-            let test = line[0].parse::<f64>().unwrap();
-            let numbers = line[1].split(" ").map(|v| v.parse::<f64>().unwrap()).collect::<Vec<_>>();
-
-            println!("");
-            if is_valid(test, numbers) {
-                res += test as i64;
-            }
-        }
-
-        res
-    }
-
-    fn part_two(&self) -> i64 {    
+    fn part_one(&self) -> Result<i64> {
 
         let mut res = 0;
 
-        for line in &self.input {
-            let line = line.split(": ").collect::<Vec<_>>();
-            let test = line[0].parse::<f64>().unwrap();
-            let numbers = line[1].split(" ").map(|v| v.parse::<f64>().unwrap()).collect::<Vec<_>>();
+        let mut grid = Grid::new(self.input.clone(), |c| c);
 
-            println!("");
-            if is_valid_2(test, numbers) {
-                res += test as i64;
-            }
-        }
-
-        res
-    }
+        let tachyons = &mut HashSet::from([(0_usize, grid.cols / 2)]);
         
-}
+        for _ in 0..grid.rows-1 {
 
-fn is_valid(test: f64, numbers: Vec<f64>) -> bool {
+            let mut new_tachyons = HashSet::new();
 
-    println!("test {test} {:?}", numbers);
+            for (t_i, t_j) in tachyons.iter() {
 
-    if test == 0.0 && numbers.len() == 0 {
-        return true
-    }
-    if test == 0.0 || test.fract() != 0.0 || numbers.len() == 0 {
-        return false
-    }
-
-    println!("try -");
-    if is_valid(test - numbers[numbers.len()-1], numbers[0..numbers.len()-1].to_vec()) {
-        return true
-    }
-
-    println!("try /");
-    if is_valid(test / numbers[numbers.len()-1], numbers[0..numbers.len()-1].to_vec()) {
-        return true
-    }
-
-    false
-}
-
-fn is_valid_2(test: f64, numbers: Vec<f64>) -> bool {
-
-    println!("test {test} {:?}", numbers);
-
-    if test == 0.0 && numbers.len() == 0 {
-        return true
-    }
-    if test == 0.0 || test.fract() != 0.0 || numbers.len() == 0 {
-        return false
-    }
-
-    println!("try -");
-    if is_valid_2(test - numbers[numbers.len()-1], numbers[0..numbers.len()-1].to_vec()) {
-        return true
-    }
-
-    println!("try /");
-    if is_valid_2(test / numbers[numbers.len()-1], numbers[0..numbers.len()-1].to_vec()) {
-        return true
-    }
-
-    println!("try ||");
-    if test.to_string().ends_with(&numbers[numbers.len()-1].to_string()) {
-        let mut test = test.to_string();
-        test.truncate(test.to_string().len() - numbers[numbers.len()-1].to_string().len());
-        match test.parse::<f64>() {
-            Ok(test) => {
-                if is_valid_2(test, numbers[0..numbers.len()-1].to_vec()) {
-                    return true
+                match grid.data[t_i + 1][*t_j] {
+                    '.' => {
+                        new_tachyons.insert((t_i+1, *t_j));
+                        grid.data[t_i+1][*t_j] = '|';
+                    },
+                    '^' => {
+                        new_tachyons.insert((t_i+1, t_j-1));
+                        new_tachyons.insert((t_i+1, t_j+1));
+                        grid.data[t_i+1][t_j-1] = '|';
+                        grid.data[t_i+1][t_j+1] = '|';
+                        res += 1
+                    },
+                    _ =>{}
                 }
             }
-            Err(_) => {},
+
+            // grid.print(|c| c.to_string());
+
+            *tachyons = new_tachyons;
         }
+
+        Ok(res)
     }
 
-    false
+    fn part_two(&self) -> Result<i64> {
+
+        let mut grid = Grid::new(self.input.clone(), |c| {
+            match c {
+                '.' => 0_i64,
+                'S' => 1,
+                '^' => -1,
+                _ => 0
+            }
+        });
+
+        let tachyons = &mut HashSet::from([(0_usize, grid.cols / 2)]);
+
+        for _ in 0..grid.rows-1 {
+
+            let mut new_tachyons = HashSet::new();
+
+            for (t_i, t_j) in tachyons.iter() {
+
+                match grid.data[t_i + 1][*t_j] {
+                    -1 => {
+                        new_tachyons.insert((t_i+1, t_j-1));
+                        new_tachyons.insert((t_i+1, t_j+1));
+                        grid.data[t_i+1][t_j-1] += grid.data[*t_i][*t_j];
+                        grid.data[t_i+1][t_j+1] += grid.data[*t_i][*t_j];
+                    },
+                    _ =>{
+                        new_tachyons.insert((t_i+1, *t_j));
+                        grid.data[t_i+1][*t_j] += grid.data[*t_i][*t_j];
+                    }
+                }
+            }
+
+            *tachyons = new_tachyons;
+        }
+
+        grid.print(|c| if c == -1 { " ^".to_string() } else if c == 0 { "  ".to_string() } else { format!("{:>2}", c) });
+
+        Ok(grid.data[grid.rows-1].iter().sum())
+    }
+
 }
 
 crate::test!(
-    3749,
+    21,
     "
-190: 10 19
-3267: 81 40 27
-83: 17 5
-156: 15 6
-7290: 6 8 6 15
-161011: 16 10 13
-192: 17 8 14
-21037: 9 7 18 13
-292: 11 6 16 20",
+.......S.......
+...............
+.......^.......
+...............
+......^.^......
+...............
+.....^.^.^.....
+...............
+....^.^...^....
+...............
+...^.^...^.^...
+...............
+..^...^.....^..
+...............
+.^.^.^.^.^...^.
+...............",
 
-    11387,
+    40,
     "
-190: 10 19
-3267: 81 40 27
-83: 17 5
-156: 15 6
-7290: 6 8 6 15
-161011: 16 10 13
-192: 17 8 14
-21037: 9 7 18 13
-292: 11 6 16 20"
+.......S.......
+...............
+.......^.......
+...............
+......^.^......
+...............
+.....^.^.^.....
+...............
+....^.^...^....
+...............
+...^.^...^.^...
+...............
+..^...^.....^..
+...............
+.^.^.^.^.^...^.
+..............."
 );

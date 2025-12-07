@@ -1,3 +1,5 @@
+use log::info;
+
 #[allow(dead_code)]
 pub struct Grid<T: Clone> {
     pub data: Vec<Vec<T>>,
@@ -45,6 +47,12 @@ impl<T: Clone> Grid<T> {
             grid: &self,
             current_i: 0,
             current_j: 0,
+        }
+    }
+
+    pub fn print(&self, print_fn: fn(T) -> String) {
+        for i in 0..self.rows {
+            info!("{}", self.data[i].iter().map(|c| print_fn(c.clone())).collect::<Vec<_>>().join(""))
         }
     }
 }
